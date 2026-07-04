@@ -1,0 +1,951 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tailor — build once, fit every job</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<style>
+  :root{
+    --paper:#EDEFEA;
+    --surface:#FFFFFF;
+    --ink:#222220;
+    --ink-soft:#5B5A55;
+    --brass:#B5812B;
+    --brass-dark:#8A611E;
+    --teal:#2E5C56;
+    --teal-light:#E3ECE9;
+    --line: rgba(34,34,32,0.16);
+    --line-soft: rgba(34,34,32,0.09);
+    --danger:#A33B2D;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--paper);
+    color:var(--ink);
+    font-family:'Inter',sans-serif;
+    font-size:14px;
+    line-height:1.5;
+  }
+  h1,h2,h3{
+    font-family:'Fraunces',serif;
+    margin:0;
+    font-weight:500;
+    letter-spacing:-0.01em;
+  }
+  .mono{font-family:'IBM Plex Mono',monospace;}
+  button{
+    font-family:'Inter',sans-serif;
+    cursor:pointer;
+    border:none;
+    background:none;
+  }
+  input, textarea{
+    font-family:'Inter',sans-serif;
+    font-size:14px;
+    color:var(--ink);
+    border:1px solid var(--line);
+    border-radius:3px;
+    background:var(--surface);
+    padding:7px 9px;
+    width:100%;
+  }
+  input:focus, textarea:focus{
+    outline:none;
+    border-color:var(--brass);
+  }
+  textarea{resize:vertical;}
+
+  /* ---------- shell ---------- */
+  .topbar{
+    display:flex;
+    align-items:baseline;
+    justify-content:space-between;
+    padding:22px 32px 16px;
+    border-bottom:1px solid var(--line);
+    flex-wrap:wrap;
+    gap:10px;
+  }
+  .topbar .brand{display:flex; align-items:baseline; gap:10px;}
+  .topbar h1{font-size:22px;}
+  .topbar .tag{font-size:11px; letter-spacing:0.06em; text-transform:uppercase; color:var(--ink-soft);}
+  .topbar .actions{display:flex; gap:8px; align-items:center;}
+  .ghost-btn{
+    font-size:12px; padding:7px 12px; border:1px solid var(--line); border-radius:3px;
+    color:var(--ink-soft); background:var(--surface);
+  }
+  .ghost-btn:hover{border-color:var(--ink-soft); color:var(--ink);}
+  .save-state{font-size:11px; color:var(--ink-soft); font-family:'IBM Plex Mono',monospace;}
+
+  .workspace{
+    display:grid;
+    grid-template-columns: minmax(340px, 420px) 1fr;
+    gap:0;
+    min-height:calc(100vh - 70px);
+  }
+  @media (max-width: 880px){
+    .workspace{grid-template-columns: 1fr;}
+  }
+
+  .bank{
+    border-right:1px dashed var(--line);
+    padding:24px 28px 60px;
+    overflow-y:auto;
+  }
+  .tailor{
+    padding:24px 28px 60px;
+  }
+
+  .panel-label{
+    font-size:11px; text-transform:uppercase; letter-spacing:0.08em; color:var(--ink-soft);
+    margin-bottom:14px; display:flex; align-items:center; gap:8px;
+  }
+  .panel-label::after{content:""; flex:1; border-bottom:1px dashed var(--line);}
+
+  .section-block{margin-bottom:30px;}
+  .section-block h2{font-size:15px; margin-bottom:10px; display:flex; align-items:center; justify-content:space-between;}
+  .add-link{
+    font-size:12px; color:var(--teal); font-family:'IBM Plex Mono',monospace;
+    border:none; background:none; padding:2px 0;
+  }
+  .add-link:hover{color:var(--brass-dark);}
+
+  .field-row{margin-bottom:8px;}
+  .field-row label{
+    display:block; font-size:11px; color:var(--ink-soft); margin-bottom:3px;
+  }
+
+  .card{
+    background:var(--surface);
+    border:1px solid var(--line);
+    border-radius:4px;
+    padding:14px;
+    margin-bottom:10px;
+    position:relative;
+  }
+  .card-grid2{display:grid; grid-template-columns:1fr 1fr; gap:8px;}
+  .card-grid3{display:grid; grid-template-columns:1fr 1fr 0.8fr; gap:8px;}
+  .remove-btn{
+    position:absolute; top:10px; right:10px;
+    color:var(--ink-soft); font-size:16px; line-height:1;
+    width:20px; height:20px; border-radius:3px;
+  }
+  .remove-btn:hover{color:var(--danger); background:var(--line-soft);}
+
+  .bullets{margin-top:8px;}
+  .bullet-row{display:flex; gap:6px; margin-bottom:6px; align-items:flex-start;}
+  .bullet-row textarea{min-height:36px;}
+  .bullet-remove{color:var(--ink-soft); font-size:14px; padding:7px 4px;}
+  .bullet-remove:hover{color:var(--danger);}
+  .small-add{font-size:11px; color:var(--teal); font-family:'IBM Plex Mono',monospace; padding:2px 0;}
+
+  .empty-note{
+    font-size:12.5px; color:var(--ink-soft); font-style:italic; padding:6px 0 14px;
+  }
+
+  .chip-input-row{
+    display:flex; flex-wrap:wrap; gap:6px; padding:8px; border:1px solid var(--line);
+    border-radius:4px; background:var(--surface); align-items:center;
+  }
+  .chip{
+    display:inline-flex; align-items:center; gap:6px;
+    background:var(--teal-light); color:var(--teal); border-radius:3px;
+    padding:4px 8px 4px 6px; font-size:12.5px; font-family:'IBM Plex Mono',monospace;
+  }
+  .chip .dot{width:6px; height:6px; border-radius:50%; background:var(--brass);}
+  .chip button{color:var(--teal); font-size:13px; line-height:1; opacity:0.7;}
+  .chip button:hover{opacity:1; color:var(--danger);}
+  .chip-input-row input{border:none; flex:1; min-width:120px; padding:4px;}
+
+  /* ---------- tailor side ---------- */
+  .job-box textarea{min-height:130px;}
+  .generate-btn{
+    margin-top:10px;
+    background:var(--brass); color:#fff; font-weight:500; font-size:13px;
+    padding:10px 18px; border-radius:3px; display:inline-flex; align-items:center; gap:8px;
+  }
+  .generate-btn:hover{background:var(--brass-dark);}
+  .generate-btn:disabled{background:var(--ink-soft); cursor:default;}
+  .error-msg{color:var(--danger); font-size:12.5px; margin-top:8px;}
+
+  .match-notes{
+    margin:18px 0 0;
+    font-size:12px; color:var(--ink-soft); font-family:'IBM Plex Mono',monospace;
+    border-left:2px solid var(--brass); padding-left:10px;
+  }
+
+  .cv-wrap{
+    margin-top:20px;
+    border:1.5px dashed var(--line);
+    border-radius:6px;
+    padding:6px;
+    position:relative;
+  }
+  .pattern-tag{
+    position:absolute; top:-11px; left:18px; background:var(--paper);
+    font-size:10px; letter-spacing:0.1em; color:var(--ink-soft); padding:0 8px;
+    text-transform:uppercase; font-family:'IBM Plex Mono',monospace;
+  }
+  .cv-paper{
+    background:var(--surface);
+    padding:42px 44px;
+    min-height:200px;
+  }
+  .cv-empty{
+    color:var(--ink-soft); font-size:13px; text-align:center; padding:50px 20px;
+  }
+  .cv-header{border-bottom:2px solid var(--ink); padding-bottom:14px; margin-bottom:18px;}
+  .cv-header h1{font-size:26px;}
+  .cv-header .role{font-size:14px; color:var(--brass-dark); font-weight:500; margin-top:2px;}
+  .cv-header .contact{font-size:12px; color:var(--ink-soft); margin-top:8px; font-family:'IBM Plex Mono',monospace;}
+  .cv-section{margin-bottom:18px;}
+  .cv-section h3{
+    font-size:11px; text-transform:uppercase; letter-spacing:0.08em; color:var(--teal);
+    margin-bottom:8px; padding-bottom:4px; border-bottom:1px solid var(--line-soft);
+  }
+  .cv-summary{font-size:13px; line-height:1.6;}
+  .cv-summary[contenteditable], .cv-edit[contenteditable]{outline:none;}
+  .cv-summary[contenteditable]:focus, .cv-edit[contenteditable]:focus{background:var(--teal-light);}
+  .cv-exp-item{margin-bottom:12px;}
+  .cv-exp-head{display:flex; justify-content:space-between; gap:10px; font-size:13.5px;}
+  .cv-exp-head .role{font-weight:500;}
+  .cv-exp-head .dates{font-size:12px; color:var(--ink-soft); white-space:nowrap; font-family:'IBM Plex Mono',monospace;}
+  .cv-exp-company{font-size:12.5px; color:var(--ink-soft); margin-bottom:4px;}
+  .cv-exp-item ul{margin:4px 0 0; padding-left:18px;}
+  .cv-exp-item li{font-size:13px; margin-bottom:3px; line-height:1.5;}
+  .cv-skill-list{display:flex; flex-wrap:wrap; gap:6px;}
+  .cv-skill-chip{
+    font-size:12px; background:var(--teal-light); color:var(--teal); padding:3px 9px;
+    border-radius:3px; font-family:'IBM Plex Mono',monospace;
+  }
+  .cv-edu-item, .cv-proj-item, .cv-cert-item{margin-bottom:8px; font-size:13px;}
+  .cv-edu-item .head, .cv-proj-item .head, .cv-cert-item .head{display:flex; justify-content:space-between; gap:10px;}
+  .cv-edu-item .head b, .cv-proj-item .head b, .cv-cert-item .head b{font-weight:500;}
+  .cv-edu-item .sub, .cv-proj-item .sub{font-size:12px; color:var(--ink-soft);}
+
+  .export-bar{
+    display:flex; gap:10px; margin-top:16px; flex-wrap:wrap;
+  }
+  .export-btn{
+    font-size:12.5px; padding:9px 14px; border:1px solid var(--line); border-radius:3px;
+    background:var(--surface); color:var(--ink); display:inline-flex; align-items:center; gap:6px;
+  }
+  .export-btn:hover{border-color:var(--teal); color:var(--teal);}
+  .export-btn:disabled{opacity:0.45; cursor:default;}
+
+  .loading-line{
+    font-size:12.5px; color:var(--ink-soft); font-family:'IBM Plex Mono',monospace;
+    display:flex; align-items:center; gap:8px; margin-top:10px;
+  }
+  .spinner{
+    width:11px; height:11px; border:2px solid var(--line); border-top-color:var(--brass);
+    border-radius:50%; animation:spin 0.8s linear infinite;
+  }
+  @keyframes spin{to{transform:rotate(360deg);}}
+
+  @media print{
+    .bank, .topbar, .job-box, .generate-btn, .export-bar, .panel-label, .pattern-tag{display:none !important;}
+    .cv-wrap{border:none;}
+    .cv-paper{padding:0;}
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand">
+    <h1>Tailor</h1>
+    <span class="tag">build once, fit every job</span>
+  </div>
+  <div class="actions">
+    <span class="save-state" id="saveState">loading your bank…</span>
+    <button class="ghost-btn" id="sampleBtn">Load example data</button>
+  </div>
+</div>
+
+<div class="workspace">
+  <!-- ===== LEFT: CREDENTIAL BANK ===== -->
+  <div class="bank">
+    <div class="panel-label">Your credential bank</div>
+
+    <div class="section-block">
+      <h2>Personal info</h2>
+      <div class="card" id="personalCard"></div>
+    </div>
+
+    <div class="section-block" id="experienceBlock">
+      <h2>Experience <button class="add-link" id="addExperience">+ add role</button></h2>
+      <div id="experienceList"></div>
+    </div>
+
+    <div class="section-block" id="educationBlock">
+      <h2>Education <button class="add-link" id="addEducation">+ add school</button></h2>
+      <div id="educationList"></div>
+    </div>
+
+    <div class="section-block">
+      <h2>Skills</h2>
+      <div class="chip-input-row" id="skillsRow">
+        <input id="skillInput" placeholder="type a skill, press enter">
+      </div>
+    </div>
+
+    <div class="section-block" id="projectsBlock">
+      <h2>Projects <button class="add-link" id="addProject">+ add project</button></h2>
+      <div id="projectsList"></div>
+    </div>
+
+    <div class="section-block" id="certsBlock">
+      <h2>Certifications <button class="add-link" id="addCert">+ add</button></h2>
+      <div id="certsList"></div>
+    </div>
+  </div>
+
+  <!-- ===== RIGHT: TAILOR ===== -->
+  <div class="tailor">
+    <div class="panel-label">Tailor for a job</div>
+
+    <div class="job-box">
+      <div class="field-row">
+        <label>Paste the job description here</label>
+        <textarea id="jobDesc" placeholder="Paste the full job posting — title, responsibilities, requirements…"></textarea>
+      </div>
+      <button class="generate-btn" id="generateBtn">
+        <i>✂</i> Generate tailored CV
+      </button>
+      <div id="genStatus"></div>
+    </div>
+
+    <div class="cv-wrap">
+      <span class="pattern-tag">tailored CV — editable</span>
+      <div class="cv-paper" id="cvPaper">
+        <div class="cv-empty">Add a few credentials on the left, paste a job description above, then generate your tailored CV. It'll appear here, ready to edit.</div>
+      </div>
+    </div>
+
+    <div class="export-bar">
+      <button class="export-btn" id="pdfBtn" disabled><i>↓</i> Download PDF</button>
+      <button class="export-btn" id="wordBtn" disabled><i>↓</i> Download Word</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   STATE
+   ============================================================ */
+let bank = {
+  personal: { name:"", title:"", email:"", phone:"", location:"", links:"" },
+  experience: [],
+  education: [],
+  skills: [],
+  projects: [],
+  certifications: []
+};
+let tailored = null;
+let uidCounter = 1;
+function uid(){ return "id" + (uidCounter++) + "_" + Math.random().toString(36).slice(2,7); }
+
+/* ============================================================
+   STORAGE (persists across sessions for this artifact)
+   ============================================================ */
+let saveTimer = null;
+function setSaveState(text){ document.getElementById('saveState').textContent = text; }
+
+async function loadBank(){
+  try{
+    const res = await window.storage.get('credential-bank', false);
+    if(res && res.value){
+      const parsed = JSON.parse(res.value);
+      bank = Object.assign(bank, parsed);
+    }
+    setSaveState('bank loaded');
+  }catch(e){
+    setSaveState('starting fresh');
+  }
+}
+
+function saveBankDebounced(){
+  setSaveState('saving…');
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(async () => {
+    try{
+      await window.storage.set('credential-bank', JSON.stringify(bank), false);
+      setSaveState('saved');
+    }catch(e){
+      setSaveState('save failed — your data may not persist');
+    }
+  }, 500);
+}
+
+/* ============================================================
+   RENDER: PERSONAL
+   ============================================================ */
+function renderPersonal(){
+  const c = document.getElementById('personalCard');
+  c.innerHTML = `
+    <div class="field-row"><label>Full name</label><input data-p="name" value="${esc(bank.personal.name)}"></div>
+    <div class="card-grid2">
+      <div class="field-row"><label>Current title / headline</label><input data-p="title" value="${esc(bank.personal.title)}"></div>
+      <div class="field-row"><label>Location</label><input data-p="location" value="${esc(bank.personal.location)}"></div>
+    </div>
+    <div class="card-grid2">
+      <div class="field-row"><label>Email</label><input data-p="email" value="${esc(bank.personal.email)}"></div>
+      <div class="field-row"><label>Phone</label><input data-p="phone" value="${esc(bank.personal.phone)}"></div>
+    </div>
+    <div class="field-row"><label>Links (LinkedIn, portfolio…)</label><input data-p="links" value="${esc(bank.personal.links)}"></div>
+  `;
+  c.querySelectorAll('[data-p]').forEach(el=>{
+    el.addEventListener('input', ()=>{
+      bank.personal[el.dataset.p] = el.value;
+      saveBankDebounced();
+    });
+  });
+}
+
+/* ============================================================
+   RENDER: EXPERIENCE
+   ============================================================ */
+function renderExperience(){
+  const list = document.getElementById('experienceList');
+  if(bank.experience.length === 0){
+    list.innerHTML = `<div class="empty-note">No roles yet. Add your work history once — you'll never retype it.</div>`;
+    return;
+  }
+  list.innerHTML = bank.experience.map(exp => `
+    <div class="card" data-id="${exp.id}">
+      <button class="remove-btn" data-remove-exp="${exp.id}" aria-label="Remove role">×</button>
+      <div class="card-grid2">
+        <div class="field-row"><label>Company</label><input data-exp="${exp.id}" data-field="company" value="${esc(exp.company)}"></div>
+        <div class="field-row"><label>Role</label><input data-exp="${exp.id}" data-field="role" value="${esc(exp.role)}"></div>
+      </div>
+      <div class="card-grid2">
+        <div class="field-row"><label>Start</label><input data-exp="${exp.id}" data-field="start" value="${esc(exp.start)}" placeholder="Jan 2022"></div>
+        <div class="field-row"><label>End</label><input data-exp="${exp.id}" data-field="end" value="${esc(exp.end)}" placeholder="Present"></div>
+      </div>
+      <div class="bullets">
+        <label style="font-size:11px;color:var(--ink-soft);">What you did / achieved</label>
+        ${exp.bullets.map((b,i)=>`
+          <div class="bullet-row">
+            <textarea data-exp="${exp.id}" data-bullet="${i}">${esc(b)}</textarea>
+            <button class="bullet-remove" data-remove-bullet="${exp.id}:${i}" aria-label="Remove line">×</button>
+          </div>
+        `).join('')}
+        <button class="small-add" data-add-bullet="${exp.id}">+ add line</button>
+      </div>
+    </div>
+  `).join('');
+
+  list.querySelectorAll('[data-exp][data-field]').forEach(el=>{
+    el.addEventListener('input', ()=>{
+      const exp = bank.experience.find(x=>x.id===el.dataset.exp);
+      exp[el.dataset.field] = el.value;
+      saveBankDebounced();
+    });
+  });
+  list.querySelectorAll('[data-bullet]').forEach(el=>{
+    el.addEventListener('input', ()=>{
+      const exp = bank.experience.find(x=>x.id===el.dataset.exp);
+      exp.bullets[parseInt(el.dataset.bullet)] = el.value;
+      saveBankDebounced();
+    });
+  });
+  list.querySelectorAll('[data-remove-exp]').forEach(el=>{
+    el.addEventListener('click', ()=>{
+      bank.experience = bank.experience.filter(x=>x.id!==el.dataset.removeExp);
+      renderExperience(); saveBankDebounced();
+    });
+  });
+  list.querySelectorAll('[data-remove-bullet]').forEach(el=>{
+    el.addEventListener('click', ()=>{
+      const [expId, idx] = el.dataset.removeBullet.split(':');
+      const exp = bank.experience.find(x=>x.id===expId);
+      exp.bullets.splice(parseInt(idx),1);
+      renderExperience(); saveBankDebounced();
+    });
+  });
+  list.querySelectorAll('[data-add-bullet]').forEach(el=>{
+    el.addEventListener('click', ()=>{
+      const exp = bank.experience.find(x=>x.id===el.dataset.addBullet);
+      exp.bullets.push("");
+      renderExperience(); saveBankDebounced();
+    });
+  });
+}
+
+document.getElementById('addExperience').addEventListener('click', ()=>{
+  bank.experience.push({ id: uid(), company:"", role:"", start:"", end:"", bullets:[""] });
+  renderExperience(); saveBankDebounced();
+});
+
+/* ============================================================
+   RENDER: EDUCATION
+   ============================================================ */
+function renderEducation(){
+  const list = document.getElementById('educationList');
+  if(bank.education.length === 0){
+    list.innerHTML = `<div class="empty-note">No education entries yet.</div>`;
+    return;
+  }
+  list.innerHTML = bank.education.map(ed => `
+    <div class="card" data-id="${ed.id}">
+      <button class="remove-btn" data-remove-edu="${ed.id}" aria-label="Remove">×</button>
+      <div class="card-grid2">
+        <div class="field-row"><label>School</label><input data-edu="${ed.id}" data-field="school" value="${esc(ed.school)}"></div>
+        <div class="field-row"><label>Degree</label><input data-edu="${ed.id}" data-field="degree" value="${esc(ed.degree)}"></div>
+      </div>
+      <div class="card-grid2">
+        <div class="field-row"><label>Start</label><input data-edu="${ed.id}" data-field="start" value="${esc(ed.start)}"></div>
+        <div class="field-row"><label>End</label><input data-edu="${ed.id}" data-field="end" value="${esc(ed.end)}"></div>
+      </div>
+      <div class="field-row"><label>Details (honors, GPA, relevant coursework)</label><textarea data-edu="${ed.id}" data-field="details" style="min-height:36px;">${esc(ed.details)}</textarea></div>
+    </div>
+  `).join('');
+
+  list.querySelectorAll('[data-edu]').forEach(el=>{
+    el.addEventListener('input', ()=>{
+      const ed = bank.education.find(x=>x.id===el.dataset.edu);
+      ed[el.dataset.field] = el.value;
+      saveBankDebounced();
+    });
+  });
+  list.querySelectorAll('[data-remove-edu]').forEach(el=>{
+    el.addEventListener('click', ()=>{
+      bank.education = bank.education.filter(x=>x.id!==el.dataset.removeEdu);
+      renderEducation(); saveBankDebounced();
+    });
+  });
+}
+document.getElementById('addEducation').addEventListener('click', ()=>{
+  bank.education.push({ id: uid(), school:"", degree:"", start:"", end:"", details:"" });
+  renderEducation(); saveBankDebounced();
+});
+
+/* ============================================================
+   RENDER: SKILLS (chips)
+   ============================================================ */
+function renderSkills(){
+  const row = document.getElementById('skillsRow');
+  const input = document.getElementById('skillInput');
+  row.querySelectorAll('.chip').forEach(c=>c.remove());
+  bank.skills.forEach((s, i)=>{
+    const chip = document.createElement('span');
+    chip.className = 'chip';
+    chip.innerHTML = `<span class="dot"></span>${esc(s)}<button data-remove-skill="${i}" aria-label="Remove skill">×</button>`;
+    row.insertBefore(chip, input);
+  });
+  row.querySelectorAll('[data-remove-skill]').forEach(b=>{
+    b.addEventListener('click', ()=>{
+      bank.skills.splice(parseInt(b.dataset.removeSkill),1);
+      renderSkills(); saveBankDebounced();
+    });
+  });
+}
+document.getElementById('skillInput').addEventListener('keydown', (e)=>{
+  if(e.key === 'Enter' && e.target.value.trim()){
+    e.preventDefault();
+    bank.skills.push(e.target.value.trim());
+    e.target.value = '';
+    renderSkills(); saveBankDebounced();
+  }
+});
+
+/* ============================================================
+   RENDER: PROJECTS
+   ============================================================ */
+function renderProjects(){
+  const list = document.getElementById('projectsList');
+  if(bank.projects.length === 0){
+    list.innerHTML = `<div class="empty-note">No projects yet. Optional, but useful for portfolio-style roles.</div>`;
+    return;
+  }
+  list.innerHTML = bank.projects.map(p => `
+    <div class="card" data-id="${p.id}">
+      <button class="remove-btn" data-remove-proj="${p.id}" aria-label="Remove">×</button>
+      <div class="field-row"><label>Name</label><input data-proj="${p.id}" data-field="name" value="${esc(p.name)}"></div>
+      <div class="field-row"><label>Description</label><textarea data-proj="${p.id}" data-field="description" style="min-height:40px;">${esc(p.description)}</textarea></div>
+      <div class="field-row"><label>Link (optional)</label><input data-proj="${p.id}" data-field="link" value="${esc(p.link)}"></div>
+    </div>
+  `).join('');
+  list.querySelectorAll('[data-proj]').forEach(el=>{
+    el.addEventListener('input', ()=>{
+      const p = bank.projects.find(x=>x.id===el.dataset.proj);
+      p[el.dataset.field] = el.value;
+      saveBankDebounced();
+    });
+  });
+  list.querySelectorAll('[data-remove-proj]').forEach(el=>{
+    el.addEventListener('click', ()=>{
+      bank.projects = bank.projects.filter(x=>x.id!==el.dataset.removeProj);
+      renderProjects(); saveBankDebounced();
+    });
+  });
+}
+document.getElementById('addProject').addEventListener('click', ()=>{
+  bank.projects.push({ id: uid(), name:"", description:"", link:"" });
+  renderProjects(); saveBankDebounced();
+});
+
+/* ============================================================
+   RENDER: CERTIFICATIONS
+   ============================================================ */
+function renderCerts(){
+  const list = document.getElementById('certsList');
+  if(bank.certifications.length === 0){
+    list.innerHTML = `<div class="empty-note">No certifications yet.</div>`;
+    return;
+  }
+  list.innerHTML = bank.certifications.map(c => `
+    <div class="card" data-id="${c.id}">
+      <button class="remove-btn" data-remove-cert="${c.id}" aria-label="Remove">×</button>
+      <div class="card-grid3">
+        <div class="field-row"><label>Name</label><input data-cert="${c.id}" data-field="name" value="${esc(c.name)}"></div>
+        <div class="field-row"><label>Issuer</label><input data-cert="${c.id}" data-field="issuer" value="${esc(c.issuer)}"></div>
+        <div class="field-row"><label>Date</label><input data-cert="${c.id}" data-field="date" value="${esc(c.date)}"></div>
+      </div>
+    </div>
+  `).join('');
+  list.querySelectorAll('[data-cert]').forEach(el=>{
+    el.addEventListener('input', ()=>{
+      const c = bank.certifications.find(x=>x.id===el.dataset.cert);
+      c[el.dataset.field] = el.value;
+      saveBankDebounced();
+    });
+  });
+  list.querySelectorAll('[data-remove-cert]').forEach(el=>{
+    el.addEventListener('click', ()=>{
+      bank.certifications = bank.certifications.filter(x=>x.id!==el.dataset.removeCert);
+      renderCerts(); saveBankDebounced();
+    });
+  });
+}
+document.getElementById('addCert').addEventListener('click', ()=>{
+  bank.certifications.push({ id: uid(), name:"", issuer:"", date:"" });
+  renderCerts(); saveBankDebounced();
+});
+
+function renderBank(){
+  renderPersonal();
+  renderExperience();
+  renderEducation();
+  renderSkills();
+  renderProjects();
+  renderCerts();
+}
+
+/* ============================================================
+   UTIL
+   ============================================================ */
+function esc(s){
+  if(s === undefined || s === null) return "";
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+/* ============================================================
+   AI TAILORING
+   ============================================================ */
+function bankHasContent(){
+  return bank.experience.length > 0 || bank.education.length > 0 || bank.skills.length > 0 || bank.projects.length > 0;
+}
+
+async function generateTailoredCV(){
+  const jobDesc = document.getElementById('jobDesc').value.trim();
+  const statusEl = document.getElementById('genStatus');
+  const btn = document.getElementById('generateBtn');
+
+  if(!jobDesc){
+    statusEl.innerHTML = `<div class="error-msg">Paste a job description first.</div>`;
+    return;
+  }
+  if(!bankHasContent()){
+    statusEl.innerHTML = `<div class="error-msg">Add at least one role, skill, or project to your bank first.</div>`;
+    return;
+  }
+
+  btn.disabled = true;
+  statusEl.innerHTML = `<div class="loading-line"><span class="spinner"></span> Reading the job and tailoring your CV…</div>`;
+
+  const systemPrompt = `You are a precise resume-tailoring assistant. You will receive a candidate's full credential bank as JSON, and a target job description.
+Select and rephrase ONLY content that already exists in the credential bank — never invent employers, titles, dates, skills, or achievements that are not present.
+Prioritize relevance to the job description: choose the most relevant roles/bullets/skills/projects, and reorder or rephrase bullets to emphasize matching language from the job posting, without changing facts.
+Keep each bullet under 20 words. Use at most 4 bullets per role. Write a 2-3 sentence professional summary tailored to this job, based only on the candidate's real background.
+Respond with ONLY valid JSON, no markdown fences, no commentary, matching exactly this schema:
+{"summary":"string","selectedSkills":["string"],"experience":[{"company":"string","role":"string","dates":"string","bullets":["string"]}],"education":[{"school":"string","degree":"string","dates":"string","details":"string"}],"projects":[{"name":"string","description":"string"}],"certifications":[{"name":"string","issuer":"string","date":"string"}],"matchNotes":"string"}
+Omit array entries for sections that have no content in the bank. matchNotes is one short sentence explaining what you emphasized and why, written for the candidate to read.`;
+
+  const userPrompt = `CREDENTIAL BANK:\n${JSON.stringify(bank)}\n\nJOB DESCRIPTION:\n${jobDesc}`;
+
+  try{
+    const response = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: "claude-sonnet-4-6",
+        max_tokens: 1000,
+        system: systemPrompt,
+        messages: [{ role: "user", content: userPrompt }]
+      })
+    });
+    const data = await response.json();
+    const textBlock = (data.content || []).map(b => b.text || "").join("");
+    const clean = textBlock.replace(/```json|```/g, "").trim();
+    const parsed = JSON.parse(clean);
+
+    tailored = {
+      summary: parsed.summary || "",
+      selectedSkills: parsed.selectedSkills || [],
+      experience: (parsed.experience || []).map(e => ({...e, bullets: e.bullets || []})),
+      education: parsed.education || [],
+      projects: parsed.projects || [],
+      certifications: parsed.certifications || [],
+      matchNotes: parsed.matchNotes || ""
+    };
+    renderTailored();
+    statusEl.innerHTML = tailored.matchNotes ? `<div class="match-notes">${esc(tailored.matchNotes)}</div>` : "";
+    document.getElementById('pdfBtn').disabled = false;
+    document.getElementById('wordBtn').disabled = false;
+  }catch(e){
+    statusEl.innerHTML = `<div class="error-msg">Something went wrong generating the CV. Try again in a moment.</div>`;
+  }finally{
+    btn.disabled = false;
+  }
+}
+document.getElementById('generateBtn').addEventListener('click', generateTailoredCV);
+
+/* ============================================================
+   RENDER TAILORED CV (editable)
+   ============================================================ */
+function renderTailored(){
+  const paper = document.getElementById('cvPaper');
+  if(!tailored){
+    paper.innerHTML = `<div class="cv-empty">Add a few credentials on the left, paste a job description above, then generate your tailored CV. It'll appear here, ready to edit.</div>`;
+    return;
+  }
+  const p = bank.personal;
+
+  let html = `
+    <div class="cv-header">
+      <h1 contenteditable="true" data-tfield="name">${esc(p.name) || "Your name"}</h1>
+      <div class="role" contenteditable="true" data-tfield="title">${esc(p.title)}</div>
+      <div class="contact">${[p.email,p.phone,p.location,p.links].filter(Boolean).map(esc).join('  ·  ')}</div>
+    </div>
+
+    <div class="cv-section">
+      <h3>Summary</h3>
+      <div class="cv-summary" contenteditable="true" data-tfield="summary">${esc(tailored.summary)}</div>
+    </div>
+  `;
+
+  if(tailored.experience.length){
+    html += `<div class="cv-section"><h3>Experience</h3>`;
+    tailored.experience.forEach((exp, i)=>{
+      html += `
+        <div class="cv-exp-item">
+          <div class="cv-exp-head">
+            <span class="role" contenteditable="true" data-tfield="exp.${i}.role">${esc(exp.role)}</span>
+            <span class="dates" contenteditable="true" data-tfield="exp.${i}.dates">${esc(exp.dates)}</span>
+          </div>
+          <div class="cv-exp-company" contenteditable="true" data-tfield="exp.${i}.company">${esc(exp.company)}</div>
+          <ul>
+            ${exp.bullets.map((b,j)=>`<li contenteditable="true" data-tfield="exp.${i}.bullets.${j}">${esc(b)}</li>`).join('')}
+          </ul>
+        </div>
+      `;
+    });
+    html += `</div>`;
+  }
+
+  if(tailored.selectedSkills.length){
+    html += `
+      <div class="cv-section">
+        <h3>Skills</h3>
+        <div class="cv-skill-list">${tailored.selectedSkills.map(s=>`<span class="cv-skill-chip">${esc(s)}</span>`).join('')}</div>
+      </div>
+    `;
+  }
+
+  if(tailored.projects.length){
+    html += `<div class="cv-section"><h3>Projects</h3>`;
+    tailored.projects.forEach((pr,i)=>{
+      html += `
+        <div class="cv-proj-item">
+          <div class="head"><b contenteditable="true" data-tfield="projects.${i}.name">${esc(pr.name)}</b></div>
+          <div class="sub" contenteditable="true" data-tfield="projects.${i}.description">${esc(pr.description)}</div>
+        </div>
+      `;
+    });
+    html += `</div>`;
+  }
+
+  if(tailored.education.length){
+    html += `<div class="cv-section"><h3>Education</h3>`;
+    tailored.education.forEach((ed,i)=>{
+      html += `
+        <div class="cv-edu-item">
+          <div class="head">
+            <b contenteditable="true" data-tfield="education.${i}.degree">${esc(ed.degree)}</b>
+            <span class="sub" contenteditable="true" data-tfield="education.${i}.dates">${esc(ed.dates)}</span>
+          </div>
+          <div class="sub" contenteditable="true" data-tfield="education.${i}.school">${esc(ed.school)}</div>
+        </div>
+      `;
+    });
+    html += `</div>`;
+  }
+
+  if(tailored.certifications.length){
+    html += `<div class="cv-section"><h3>Certifications</h3>`;
+    tailored.certifications.forEach((c,i)=>{
+      html += `
+        <div class="cv-cert-item">
+          <div class="head">
+            <b contenteditable="true" data-tfield="certifications.${i}.name">${esc(c.name)}</b>
+            <span class="sub" contenteditable="true" data-tfield="certifications.${i}.date">${esc(c.date)}</span>
+          </div>
+          <div class="sub" contenteditable="true" data-tfield="certifications.${i}.issuer">${esc(c.issuer)}</div>
+        </div>
+      `;
+    });
+    html += `</div>`;
+  }
+
+  paper.innerHTML = html;
+
+  paper.querySelectorAll('[data-tfield]').forEach(el=>{
+    el.addEventListener('blur', ()=>{
+      applyTailoredEdit(el.dataset.tfield, el.textContent);
+    });
+  });
+  paper.querySelectorAll('[contenteditable][data-tfield^="name"], [contenteditable][data-tfield^="title"]').forEach(el=>{
+    el.addEventListener('blur', ()=>{
+      bank.personal[el.dataset.tfield] = el.textContent;
+      saveBankDebounced();
+    });
+  });
+}
+
+function applyTailoredEdit(path, value){
+  const parts = path.split('.');
+  if(parts[0] === 'summary'){ tailored.summary = value; return; }
+  if(parts[0] === 'exp'){
+    const i = parseInt(parts[1]);
+    if(parts[2] === 'bullets'){ tailored.experience[i].bullets[parseInt(parts[3])] = value; }
+    else { tailored.experience[i][parts[2]] = value; }
+    return;
+  }
+  if(parts[0] === 'projects'){ tailored.projects[parseInt(parts[1])][parts[2]] = value; return; }
+  if(parts[0] === 'education'){ tailored.education[parseInt(parts[1])][parts[2]] = value; return; }
+  if(parts[0] === 'certifications'){ tailored.certifications[parseInt(parts[1])][parts[2]] = value; return; }
+}
+
+/* ============================================================
+   EXPORT
+   ============================================================ */
+document.getElementById('pdfBtn').addEventListener('click', async ()=>{
+  const paper = document.getElementById('cvPaper');
+  const canvas = await html2canvas(paper, { scale: 2, backgroundColor: '#ffffff' });
+  const imgData = canvas.toDataURL('image/png');
+  const pdf = new jspdf.jsPDF('p', 'pt', 'a4');
+  const pageWidth = pdf.internal.pageSize.getWidth();
+  const pageHeight = pdf.internal.pageSize.getHeight();
+  const imgWidth = pageWidth;
+  const imgHeight = canvas.height * imgWidth / canvas.width;
+  let heightLeft = imgHeight;
+  let position = 0;
+  pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
+  heightLeft -= pageHeight;
+  while(heightLeft > 0){
+    position = heightLeft - imgHeight;
+    pdf.addPage();
+    pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
+    heightLeft -= pageHeight;
+  }
+  const name = (bank.personal.name || 'CV').replace(/[^a-z0-9]+/gi, '_');
+  pdf.save(`${name}_tailored_CV.pdf`);
+});
+
+document.getElementById('wordBtn').addEventListener('click', ()=>{
+  const paper = document.getElementById('cvPaper');
+  const htmlContent = `
+    <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">
+    <head><meta charset="utf-8"><title>CV</title>
+    <style>
+      body{font-family:Calibri,Arial,sans-serif; font-size:11pt; color:#222;}
+      h1{font-size:20pt; margin-bottom:2px;}
+      h3{font-size:11pt; text-transform:uppercase; letter-spacing:1px; color:#2E5C56; border-bottom:1px solid #ccc; padding-bottom:3px;}
+      ul{margin:4px 0;}
+    </style></head>
+    <body>${paper.innerHTML}</body></html>
+  `;
+  const blob = new Blob(['\ufeff', htmlContent], { type: 'application/msword' });
+  const name = (bank.personal.name || 'CV').replace(/[^a-z0-9]+/gi, '_');
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = `${name}_tailored_CV.doc`;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+});
+
+/* ============================================================
+   SAMPLE DATA
+   ============================================================ */
+document.getElementById('sampleBtn').addEventListener('click', ()=>{
+  bank = {
+    personal: {
+      name: "Jordan Avery",
+      title: "Product Marketing Manager",
+      email: "jordan.avery@email.com",
+      phone: "+1 555 123 4567",
+      location: "Austin, TX",
+      links: "linkedin.com/in/jordanavery"
+    },
+    experience: [
+      { id: uid(), company:"Brightwave Software", role:"Senior Product Marketing Manager", start:"Mar 2022", end:"Present",
+        bullets:[
+          "Led go-to-market for 3 major product launches, growing qualified pipeline by 41%",
+          "Built positioning and messaging framework adopted across sales, support, and partner teams",
+          "Managed a $400K annual content budget and a team of 2 marketing associates",
+          "Ran win/loss interview program that shaped roadmap priorities for 2 quarters"
+        ]},
+      { id: uid(), company:"Northline Analytics", role:"Marketing Manager", start:"Jul 2019", end:"Feb 2022",
+        bullets:[
+          "Owned demand generation across paid, email, and webinar channels, hitting 120% of lead targets",
+          "Partnered with sales to redesign onboarding emails, lifting trial-to-paid conversion by 15%",
+          "Wrote and shipped 30+ case studies and customer stories"
+        ]}
+    ],
+    education: [
+      { id: uid(), school:"University of Texas at Austin", degree:"B.A. in Communications", start:"2015", end:"2019", details:"Minor in Business; Dean's List 4 semesters" }
+    ],
+    skills: ["Go-to-market strategy","Positioning & messaging","Demand generation","Salesforce","HubSpot","A/B testing","Cross-functional leadership","Public speaking"],
+    projects: [
+      { id: uid(), name:"Customer Voice Podcast", description:"Founded and produced a monthly podcast featuring customer stories, reaching 5,000 subscribers", link:"" }
+    ],
+    certifications: [
+      { id: uid(), name:"Product Marketing Certification", issuer:"Pragmatic Institute", date:"2023" }
+    ]
+  };
+  renderBank();
+  saveBankDebounced();
+});
+
+/* ============================================================
+   INIT
+   ============================================================ */
+(async function init(){
+  await loadBank();
+  if(!bank.experience) bank.experience = [];
+  if(!bank.education) bank.education = [];
+  if(!bank.skills) bank.skills = [];
+  if(!bank.projects) bank.projects = [];
+  if(!bank.certifications) bank.certifications = [];
+  renderBank();
+})();
+</script>
+</body>
+</html>
